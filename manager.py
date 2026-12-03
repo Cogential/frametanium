@@ -643,11 +643,16 @@ def register_with_steam(port, folder):
         "directory": str(folder),
         "argv": ["./" + port.get("launch", "run.sh")],
         "env": {},
+        # Newer devkit-utils (v0.20261029.0 on) read force_appid unconditionally. "" pins nothing and writes no
+        # steam_appid.txt, the same as leaving it out on older versions.
+        "force_appid": "",
         "settings": {"compat_tool": config()["compat_tool"], "steam_play": "0"},
     }
     r = subprocess.run([sys.executable, str(CREATE_SHORTCUT), "--parms", json.dumps(parms)],
                        capture_output=True, text=True, timeout=60)
     if r.returncode != 0 or '"success"' not in r.stdout:
+        print(f"steam-client-create-shortcut failed ({r.returncode}): {(r.stdout + r.stderr).strip()[-500:]}",
+              file=sys.stderr, flush=True)
         return "Installed, but Steam didn't accept the shortcut. Restart Steam and try again."
     return None
 

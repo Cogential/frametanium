@@ -39,7 +39,7 @@ if [ -x "$here/app/frametanium" ]; then
         python3 "$HOME/devkit-utils/steamos-delete" --delete-title Port_Manager >/dev/null 2>&1 || true
     fi
     if [ -f "$HOME/devkit-utils/steam-client-create-shortcut" ]; then
-        python3 "$HOME/devkit-utils/steam-client-create-shortcut" --parms "{\"gameid\": \"Frametanium\", \"directory\": \"$game\", \"argv\": [\"./run.sh\"], \"env\": {}, \"settings\": {\"compat_tool\": \"SteamLinuxRuntime_4-arm64\", \"steam_play\": \"0\"}}" >/dev/null 2>&1 || true
+        python3 "$HOME/devkit-utils/steam-client-create-shortcut" --parms "{\"gameid\": \"Frametanium\", \"directory\": \"$game\", \"argv\": [\"./run.sh\"], \"env\": {}, \"force_appid\": \"\", \"settings\": {\"compat_tool\": \"SteamLinuxRuntime_4-arm64\", \"steam_play\": \"0\"}}" >/dev/null || echo "Couldn't add Frametanium to the Steam library (see above)." >&2
         # Library art, without replacing art already there.
         appid=""
         for i in 1 2 3 4 5 6 7 8 9 10; do
