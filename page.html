@@ -284,7 +284,14 @@ async function loadSuggestions() {
 const shownNew = new Set();            // repos that were new when this page opened keep their badge until reload
 let discAll = false, discTimer = null;
 async function loadDiscover() {
-  const d = await get("/api/discover");
+  let d;
+  try {
+    d = await get("/api/discover");
+  } catch (e) {                     // as in poll(): try again later, unless the password prompt was cancelled
+    clearTimeout(discTimer);
+    if (e.message !== "No password") discTimer = setTimeout(loadDiscover, 5000);
+    return;
+  }
   for (const p of d.projects || []) if (p.new) shownNew.add(p.repo);
   const box = $("disclist");
   box.innerHTML = "";
@@ -324,19 +331,26 @@ $("research").onclick = async () => { await post("/api/discover/refresh"); setTi
 
 let timer = null, last = "";
 async function poll() {
-  const s = await get("/api/state");
-  const snapshot = JSON.stringify(s);
-  if (snapshot !== last) {          // redraw only on changes, so an open version list isn't reset
-    last = snapshot;
-    const box = $("apps");
-    box.innerHTML = "";
-    for (const p of s.apps) box.append(card(p, s.busy));
-    const n = s.notice || {};
-    $("notice").hidden = !n.message;
-    $("notice").textContent = n.message || "";
-    $("updateall").disabled = s.busy;
+  let s = {};
+  try {
+    s = await get("/api/state");
+    const snapshot = JSON.stringify(s);
+    if (snapshot !== last) {          // redraw only on changes, so an open version list isn't reset
+      last = snapshot;
+      const box = $("apps");
+      box.innerHTML = "";
+      for (const p of s.apps) box.append(card(p, s.busy));
+      const n = s.notice || {};
+      $("notice").hidden = !n.message;
+      $("notice").textContent = n.message || "";
+      $("updateall").disabled = s.busy;
+    }
+    $("tokenstate").textContent = s.token_set ? "A token is saved." : "No token saved.";
+  } catch (e) {
+    // A failed request (the service restarting, the Frame offline) tries again in 5 s. A cancelled password
+    // prompt stops here, so it isn't asked again every few seconds.
+    if (e.message === "No password") return;
   }
-  $("tokenstate").textContent = s.token_set ? "A token is saved." : "No token saved.";
   clearTimeout(timer);
   timer = setTimeout(poll, s.busy ? 700 : 5000);
 }
