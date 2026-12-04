@@ -13,6 +13,7 @@ Control it from the headset app (app/) or from a browser at http://<frame>:8643.
 """
 
 import fnmatch
+import hashlib
 import hmac
 import ipaddress
 import json
@@ -312,6 +313,7 @@ def releases(port, force=False):
             "asset_name": asset["name"],
             "asset_url": asset["url"],  # API URL: works for private repos with a token
             "size": asset.get("size", 0),
+            "digest": asset.get("digest"),  # "sha256:<hex>"; None for files uploaded before GitHub kept one
             "notes": (rel.get("body") or "")[:4000],
         })
     _releases_cache[key] = (time.time(), out)
@@ -984,14 +986,21 @@ def install(pid, tag=None):
         with urllib.request.urlopen(req, timeout=60) as r, open(archive, "wb") as f:
             total = int(r.headers.get("Content-Length") or rel["size"] or 0)
             done = 0
+            sha = hashlib.sha256()
             while True:
                 block = r.read(CHUNK)
                 if not block:
                     break
                 f.write(block)
+                sha.update(block)
                 done += len(block)
                 if total:
                     jobs.set(pid, "downloading", done / total, f"Downloading {rel['tag']}")
+        want = rel.get("digest") or ""
+        if want.lower().startswith("sha256:") and want[7:].lower() != sha.hexdigest():
+            print(f"{rel['asset_name']}: GitHub says {want}, got sha256:{sha.hexdigest()}", file=sys.stderr, flush=True)
+            raise RuntimeError("The download doesn't match the checksum GitHub gives for it. Nothing was changed; "
+                               "try again.")
 
         # Unpack into a staging folder (moved into place with a rename once it's ready)
         jobs.set(pid, "installing", 1.0, "Unpacking")
